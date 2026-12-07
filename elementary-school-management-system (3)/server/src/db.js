@@ -1,0 +1,25 @@
+import pg from "pg";
+
+export const pool = new pg.Pool({
+  connectionString:
+    process.env.DATABASE_URL ||
+    "postgres://smart_school:smart_school@db:5432/smart_school",
+  max: 10,
+});
+
+export const q = (text, params = []) => pool.query(text, params);
+
+export async function tx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
